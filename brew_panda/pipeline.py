@@ -37,17 +37,23 @@ def run() -> None:
 
     if rc != 0:
         console.print(f"[red]brew update failed:[/]\n{stderr}")
+        summary.results.append(
+            RunResult(step="update", status="failed", details=stderr.strip()[:200])
+        )
         if not _ask_continue():
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
     summary.results.append(
-        RunResult(step="update", status="success" if rc == 0 else "failed", details=stdout.strip()[:200])
+        RunResult(step="update", status="success", details=stdout.strip()[:200])
     )
 
     # Step 2: brew outdated --json=v2
     rc, stdout, stderr = run_brew("outdated", "--json=v2", check=False)
     if rc != 0:
         console.print(f"[red]brew outdated failed:[/]\n{stderr}")
+        summary.results.append(
+            RunResult(step="outdated", status="failed", details=stderr.strip()[:200])
+        )
         if not _ask_continue():
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
@@ -74,14 +80,16 @@ def run() -> None:
 
     if rc != 0:
         console.print(f"[red]brew upgrade failed:[/]\n{stderr}")
+        summary.results.append(
+            RunResult(step="upgrade", status="failed", details=stderr.strip()[:200])
+        )
         if not _ask_continue():
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
 
-    # Parse count from output — brew prints "Warning: ... already upgraded" lines and summary
     details = stdout.strip()[:200] or "upgrade completed"
     summary.results.append(
-        RunResult(step="upgrade", status="success" if rc == 0 else "failed", details=details)
+        RunResult(step="upgrade", status="success", details=details)
     )
 
     # Step 4: brew cleanup
@@ -92,13 +100,16 @@ def run() -> None:
 
     if rc != 0:
         console.print(f"[red]brew cleanup failed:[/]\n{stderr}")
+        summary.results.append(
+            RunResult(step="cleanup", status="failed", details=stderr.strip()[:200])
+        )
         if not _ask_continue():
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
 
     details = stdout.strip()[:200] or "cleanup completed"
     summary.results.append(
-        RunResult(step="cleanup", status="success" if rc == 0 else "failed", details=details)
+        RunResult(step="cleanup", status="success", details=details)
     )
 
     # Step 5: brew doctor
@@ -107,7 +118,7 @@ def run() -> None:
         rc, stdout, stderr = run_brew("doctor", check=False)
         progress.update(task, completed=True, description="Doctor complete")
 
-    warnings = parse_doctor(stderr or stdout)
+    warnings = parse_doctor(stdout)
     if warnings:
         show_doctor(warnings)
 

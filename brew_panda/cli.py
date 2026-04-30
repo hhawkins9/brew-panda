@@ -27,7 +27,11 @@ def main() -> None:
         if not Confirm.ask("[bold]Run brew maintenance?[/]", default=True):
             sys.exit(0)
 
-    run()
+    try:
+        run()
+    except FileNotFoundError:
+        print("Error: 'brew' command not found. Is Homebrew installed?")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

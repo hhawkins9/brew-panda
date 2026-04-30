@@ -27,7 +27,7 @@ class RunResult:
     details: str = ""
 
 
-@dataclass
+@dataclass(slots=True)
 class RunSummary:
     results: list[RunResult] = field(default_factory=list)
     total_seconds: float = 0.0

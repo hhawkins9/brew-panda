@@ -8,25 +8,45 @@ from .types import DoctorWarning, OutdatedPackage
 
 
 def parse_outdated_json(json_output: str) -> list[OutdatedPackage]:
-    """Parse ``brew outdated --json=v2`` output into a list of OutdatedPackage."""
-    data = json.loads(json_output)
+    """Parse ``brew outdated --json=v2`` output into a list of OutdatedPackage.
+
+    Skips entries missing required fields or with empty installed_versions.
+    Returns an empty list on JSON decode errors instead of crashing.
+    """
+    try:
+        data = json.loads(json_output)
+    except json.JSONDecodeError:
+        print("[yellow]Warning: failed to parse outdated JSON output.[/]")
+        return []
+
     packages: list[OutdatedPackage] = []
+    required_keys = ("name", "installed_versions", "current_version")
 
     for item in data.get("formulae", []):
+        if not all(k in item for k in required_keys):
+            continue
+        installed = item.get("installed_versions") or []
+        if not installed:
+            continue
         packages.append(
             OutdatedPackage(
                 name=item["name"],
-                installed_version=item["installed_versions"][0],
+                installed_version=installed[0],
                 latest_version=item["current_version"],
                 pinned=item.get("pinned", False),
             )
         )
 
     for item in data.get("casks", []):
+        if not all(k in item for k in required_keys):
+            continue
+        installed = item.get("installed_versions") or []
+        if not installed:
+            continue
         packages.append(
             OutdatedPackage(
                 name=item["name"],
-                installed_version=item["installed_versions"][0],
+                installed_version=installed[0],
                 latest_version=item["current_version"],
                 pinned=item.get("pinned", False),
             )

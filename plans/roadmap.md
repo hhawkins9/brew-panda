@@ -1,32 +1,32 @@
 # brew-panda Roadmap
 
-## P1 — Bug Fixes & Robustness
+## P1 — Bug Fixes & Robustness ✅ COMPLETED
 
-### 1. Fix `run_brew` default to `check=False`
+### 1. Fix `run_brew` default to `check=False` ✅ DONE
 **File:** `subprocess.py`
 Default is `check=True`, but every call site passes `check=False`. If a caller forgets the flag, `subprocess.run` raises `CalledProcessError` instead of returning `(returncode, stdout, stderr)`.
 
-### 2. Guard against empty `installed_versions` in parser
+### 2. Guard against empty `installed_versions` in parser ✅ DONE
 **File:** `parsers.py:19,29`
 `item["installed_versions"][0]` crashes with `IndexError` if Homebrew returns an entry with an empty array. Add a guard or skip the entry.
 
-### 3. Validate JSON keys before accessing them
+### 3. Validate JSON keys before accessing them ✅ DONE
 **File:** `parsers.py:18,20,29,30`
 Parser assumes `"name"`, `"installed_versions"`, and `"current_version"` always exist. If Homebrew's JSON schema changes, this raises unhandled `KeyError`.
 
-### 4. Parse doctor output from stdout, not stderr
+### 4. Parse doctor output from stdout, not stderr ✅ DONE
 **File:** `pipeline.py:110`
 `brew doctor` writes analysis to **stdout**. The code does `parse_doctor(stderr or stdout)`, which parses stderr if non-empty — silently showing wrong data.
 
-### 5. Preserve accumulated results on abort
+### 5. Preserve accumulated results on abort ✅ DONE
 **File:** `pipeline.py:41,52,60,78,96`
 When a step fails and user aborts, the code prints a *new* `RunSummary` that discards all previously accumulated results. User never sees what succeeded before the failure.
 
-### 6. Handle JSON decode errors in parser
+### 6. Handle JSON decode errors in parser ✅ DONE
 **File:** `parsers.py:12`
 `json.loads()` has no try/except. Malformed Homebrew output (network issue, timeout) crashes the tool with unhandled `JSONDecodeError`.
 
-### 7. Guard against brew not found
+### 7. Guard against brew not found ✅ DONE
 **File:** `subprocess.py`, `cli.py`
 No handling for `FileNotFoundError` if `brew` isn't installed or not in PATH. Tool crashes with an opaque error.
 

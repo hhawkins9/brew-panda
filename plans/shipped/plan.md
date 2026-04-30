@@ -1,5 +1,9 @@
 # brew-panda — Implementation Plan
 
+## Status: ✅ COMPLETED (all 6 phases implemented)
+
+All phases built and verified. See `roadmap.md` for post-plan improvements (P0 summary parsing, spinner fix; future state dry-run).
+
 ## File Structure
 
 ```
@@ -84,35 +88,35 @@ Write tests where they add value. Not every module needs formal tests — use yo
 
 Each phase builds on the previous one, so every module has something real to import and test against.
 
-**Phase 1 — `types.py` + `pyproject.toml`**
+**Phase 1 — `types.py` + `pyproject.toml`** ✅ DONE
 - Shared dataclasses: `OutdatedPackage`, `DoctorWarning`, `RunResult`, `RunSummary`
 - Project config with `rich` as the sole dependency
 - Testable by importing; trivially correct but foundational.
 
-**Phase 2 — `subprocess.py`**
+**Phase 2 — `subprocess.py`** ✅ DONE
 - Stdlib only (`subprocess.run`). Wrapper around brew commands.
 - Returns `(returncode, stdout, stderr)`.
 - Testable independently: run `brew --version`, verify output parsing works.
 
-**Phase 3 — `parsers.py`**
+**Phase 3 — `parsers.py`** ✅ DONE
 - Depends on `types`. Parses brew output into dataclasses.
 - `parse_outdated_json(json_output) -> list[OutdatedPackage]` (from `brew outdated --json=v2`)
 - `parse_doctor(raw_text) -> list[DoctorWarning]`
 - Fully testable with mock data — no live brew needed.
 
-**Phase 4 — `ui.py`**
+**Phase 4 — `ui.py`** ✅ DONE
 - Depends on `types` + rich. Progress setup, panels, summary rendering.
 - Visual but testable by running it directly.
 
-**Phase 5 — `pipeline.py`**
+**Phase 5 — `pipeline.py`** ✅ DONE
 - Depends on subprocess, parsers, ui, types. The orchestration glue.
 - Hardest to unit test (needs real brew), easiest to verify by hand.
 
-**Phase 6 — `cli.py` + `__init__.py`**
+**Phase 6 — `cli.py` + `__init__.py`** ✅ DONE
 - Thin argparse wrapper that calls `pipeline.run()`.
 - Depends on pipeline. Final integration point.
 
 ## Future State
 
 - **`--dry-run`** — show what would happen without executing anything. Useful for checking scope before committing to an upgrade.
-- **`-y` / `--yes`** — skip all confirmation prompts. Useful for cron jobs or scripts.
+- ~~**`-y` / `--yes`**~~ — skip all confirmation prompts. ✅ Implemented in Phase 6 (cli.py).
