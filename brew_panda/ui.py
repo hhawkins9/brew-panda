@@ -23,11 +23,16 @@ def show_outdated(packages: list[OutdatedPackage]) -> None:
     """Render outdated packages as a Table inside a Panel."""
     table = Table(title="Outdated Packages")
     table.add_column("Name", style="cyan")
+    table.add_column("Type", style="dim", width=6)
     table.add_column("Installed", style="dim")
     table.add_column("Latest", style="green")
 
     for pkg in packages:
-        table.add_row(pkg.name, pkg.installed_version, pkg.latest_version)
+        name = pkg.name
+        if pkg.description:
+            name = f"{pkg.name} — {pkg.description}"
+        type_tag = pkg.package_type[0].upper()  # "F" or "C"
+        table.add_row(name, type_tag, pkg.installed_version, pkg.latest_version)
 
     console = Console()
     console.print(Panel(table, title="Upgrade Available"))
@@ -69,7 +74,5 @@ def print_summary(summary: RunSummary) -> None:
         emoji = status_map.get(r.status, r.status)
         table.add_row(r.step, emoji, r.details)
 
-    table.add_row("", "", f"Total time: {summary.total_seconds:.1f}s")
-
     console = Console()
-    console.print(Panel(table))
+    console.print(Panel(table, subtitle=f"Run complete ({summary.total_seconds:.1f}s)"))

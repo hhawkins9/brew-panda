@@ -12,6 +12,8 @@ class OutdatedPackage:
     installed_version: str
     latest_version: str
     pinned: bool = False
+    description: str = ""
+    package_type: Literal["formula", "cask"] = "formula"
 
 
 @dataclass(slots=True)

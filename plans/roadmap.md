@@ -53,12 +53,13 @@ Don't just truncate raw stdout at 200 chars. Parse the output and produce a shor
 
 After each step completes, the spinner character stays frozen in scrollback (⠸, ⠇, etc). When a step finishes, replace the spinner line with a clean status line like `✓ Update complete` or `✗ Upgrade failed` — no leftover spinner frames.
 
-## Display Improvements
+## Display Improvements ✅ COMPLETED
 
-### Package Descriptions
-Every Homebrew formula has a `desc` field in its JSON metadata. Currently brew-panda only shows package names, but it should also display descriptions to help users identify what each package does when scanning a list.
+### 1. Package Descriptions ✅ DONE
+Every Homebrew formula has a `desc` field in its JSON metadata. Now shows `<name> — <description>` for formulae with descriptions; casks show just the name.
 
-Example: instead of just `htop`, show `htop — an interactive process viewer`. This is especially useful when reviewing 15+ packages and you can't remember what `anomalyco/tap/opencode` even is.
+### 2. Cask vs Formula Distinction ✅ DONE
+Added "Type" column to outdated table showing "F" (formula) or "C" (cask).
 
-### Cask vs Formula Distinction
-The Homebrew JSON output separates results into `formulae` and `casks` arrays. Add a column or tag to indicate whether each package is a formula or cask, since casks (GUI apps) upgrade differently than formulae (CLI tools).
+### 3. Total Time in Panel Subtitle ✅ DONE
+Moved total time from summary table row to panel subtitle: `Run complete (X.Xs)`.

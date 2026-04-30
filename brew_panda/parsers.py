@@ -34,6 +34,8 @@ def parse_outdated_json(json_output: str) -> list[OutdatedPackage]:
                 installed_version=installed[0],
                 latest_version=item["current_version"],
                 pinned=item.get("pinned", False),
+                description=item.get("desc", ""),
+                package_type="formula",
             )
         )
 
@@ -49,6 +51,8 @@ def parse_outdated_json(json_output: str) -> list[OutdatedPackage]:
                 installed_version=installed[0],
                 latest_version=item["current_version"],
                 pinned=item.get("pinned", False),
+                description="",
+                package_type="cask",
             )
         )
 

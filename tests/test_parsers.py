@@ -4,6 +4,19 @@ from brew_panda.parsers import parse_doctor, parse_outdated_json
 
 
 class TestParseOutdatedJson:
+    def test_parses_formula_description(self):
+        json_input = """{
+            "formulae": [
+                {"name": "git", "installed_versions": ["2.40.0"], "current_version": "2.47.0", "desc": "distributed version control system"}
+            ],
+            "casks": []
+        }"""
+        result = parse_outdated_json(json_input)
+        assert len(result) == 1
+        assert result[0].name == "git"
+        assert result[0].description == "distributed version control system"
+        assert result[0].package_type == "formula"
+
     def test_parses_formulae(self):
         json_input = """{
             "formulae": [
@@ -17,6 +30,8 @@ class TestParseOutdatedJson:
         assert result[0].name == "git"
         assert result[0].installed_version == "2.40.0"
         assert result[0].latest_version == "2.47.0"
+        assert result[0].package_type == "formula"
+        assert result[0].description == ""
         assert result[1].name == "curl"
 
     def test_parses_casks(self):
@@ -29,6 +44,8 @@ class TestParseOutdatedJson:
         result = parse_outdated_json(json_input)
         assert len(result) == 1
         assert result[0].name == "firefox"
+        assert result[0].package_type == "cask"
+        assert result[0].description == ""
 
     def test_parses_mixed_formulae_and_casks(self):
         json_input = """{
