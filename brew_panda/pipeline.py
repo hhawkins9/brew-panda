@@ -7,10 +7,16 @@ import time
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
-from .parsers import parse_doctor, parse_outdated_json
+from .parsers import (
+    parse_cleanup_output,
+    parse_doctor,
+    parse_outdated_json,
+    parse_update_output,
+    parse_upgrade_output,
+)
 from .subprocess import run_brew
 from .types import OutdatedPackage, RunResult, RunSummary
-from .ui import create_progress, print_summary, show_doctor, show_outdated
+from .ui import create_progress, finish_step, print_summary, show_doctor, show_outdated
 
 
 def _ask_continue() -> bool:
@@ -30,10 +36,11 @@ def run() -> None:
     start = time.monotonic()
 
     # Step 1: brew update
-    with create_progress() as progress:
+    progress = create_progress()
+    with progress:
         task = progress.add_task("Updating Homebrew...", total=None)
         rc, stdout, stderr = run_brew("update", check=False)
-        progress.update(task, completed=True, description="Update complete")
+    finish_step(progress, task, "Update", rc == 0)
 
     if rc != 0:
         console.print(f"[red]brew update failed:[/]\n{stderr}")
@@ -44,7 +51,7 @@ def run() -> None:
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
     summary.results.append(
-        RunResult(step="update", status="success", details=stdout.strip()[:200])
+        RunResult(step="update", status="success", details=parse_update_output(stdout) if rc == 0 else stderr.strip()[:200])
     )
 
     # Step 2: brew outdated --json=v2
@@ -73,10 +80,11 @@ def run() -> None:
     )
 
     # Step 3: brew upgrade
-    with create_progress() as progress:
+    progress = create_progress()
+    with progress:
         task = progress.add_task("Upgrading packages...", total=None)
         rc, stdout, stderr = run_brew("upgrade", check=False)
-        progress.update(task, completed=True, description="Upgrade complete")
+    finish_step(progress, task, "Upgrade", rc == 0)
 
     if rc != 0:
         console.print(f"[red]brew upgrade failed:[/]\n{stderr}")
@@ -87,16 +95,17 @@ def run() -> None:
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
 
-    details = stdout.strip()[:200] or "upgrade completed"
+    details = parse_upgrade_output(stdout) if rc == 0 else stderr.strip()[:200]
     summary.results.append(
         RunResult(step="upgrade", status="success", details=details)
     )
 
     # Step 4: brew cleanup
-    with create_progress() as progress:
+    progress = create_progress()
+    with progress:
         task = progress.add_task("Running cleanup...", total=None)
         rc, stdout, stderr = run_brew("cleanup", check=False)
-        progress.update(task, completed=True, description="Cleanup complete")
+    finish_step(progress, task, "Cleanup", rc == 0)
 
     if rc != 0:
         console.print(f"[red]brew cleanup failed:[/]\n{stderr}")
@@ -107,16 +116,17 @@ def run() -> None:
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
 
-    details = stdout.strip()[:200] or "cleanup completed"
+    details = parse_cleanup_output(stdout) if rc == 0 else stderr.strip()[:200]
     summary.results.append(
         RunResult(step="cleanup", status="success", details=details)
     )
 
     # Step 5: brew doctor
-    with create_progress() as progress:
+    progress = create_progress()
+    with progress:
         task = progress.add_task("Running doctor...", total=None)
         rc, stdout, stderr = run_brew("doctor", check=False)
-        progress.update(task, completed=True, description="Doctor complete")
+    finish_step(progress, task, "Doctor", rc == 0)
 
     warnings = parse_doctor(stdout)
     if warnings:

@@ -19,6 +19,13 @@ def create_progress() -> Progress:
     )
 
 
+def finish_step(progress: Progress, task_id: int, description: str, success: bool) -> None:
+    """Replace spinner with clean status and stop progress cleanly."""
+    symbol = "[green]✓[/green]" if success else "[red]✗[/red]"
+    progress.update(task_id, completed=True, description=f"{description} {symbol}")
+    progress.stop()
+
+
 def show_outdated(packages: list[OutdatedPackage]) -> None:
     """Render outdated packages as a Table inside a Panel."""
     table = Table(title="Outdated Packages")
