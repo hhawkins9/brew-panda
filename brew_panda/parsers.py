@@ -98,3 +98,99 @@ def _flush(
 ) -> None:
     if severity is not None and lines:
         warnings.append(DoctorWarning(severity=severity, message="\n".join(lines)))
+
+
+import re
+
+
+def parse_upgrade_output(stdout: str) -> str:
+    """Parse ``brew upgrade`` stdout into a human-readable summary string.
+
+    Returns strings like "Already up to date", "3 packages upgraded (1 reinstalled)",
+    or fallbacks like "upgrade completed" for empty/unparseable output.
+    """
+    stripped = stdout.strip()
+    if not stripped:
+        return "upgrade completed"
+
+    if "Already up to date" in stripped:
+        return "Already up to date"
+
+    # Look for the summary line: "Upgrade complete.\n3 upgraded, 1 reinstalled..."
+    match = re.search(
+        r"(?:Upgrade\s+complete\.?)\s*"
+        r"(?:(\d+)\s+upgraded(?:,\s*(\d+)\s+reinstalled)?(?:,\s*(\d+)\s+uninstalled)?(?:,\s*(\d+)\s+newly\s+installed)?)",
+        stripped,
+    )
+    if match:
+        upgraded = int(match.group(1))
+        parts = [f"{upgraded} package{'s' if upgraded != 1 else ''} upgraded"]
+        if match.group(2):
+            reinstalled = int(match.group(2))
+            if reinstalled:
+                parts.append(f"{reinstalled} reinstalled")
+        return f"{parts[0]} ({', '.join(parts[1:])})" if len(parts) > 1 else parts[0]
+
+    # Fallback: count lines with version patterns (pkg old->new)
+    version_lines = re.findall(r"\S+\s+\d[\d.]*\.\d+.*->", stripped)
+    if version_lines:
+        n = len(version_lines)
+        return f"{n} package{'s' if n != 1 else ''} upgraded"
+
+    return "upgrade completed"
+
+
+def parse_cleanup_output(stdout: str) -> str:
+    """Parse ``brew cleanup`` stdout into a human-readable summary string.
+
+    Returns strings like "freed 8.5GB (3 versions)", "removed 2 cached files",
+    or fallbacks like "cleanup completed" for empty/unparseable output.
+    """
+    stripped = stdout.strip()
+    if not stripped:
+        return "cleanup completed"
+
+    # Look for summary line: "Removed N version(s), freed X.XX[GMK]B of disk space."
+    match = re.search(
+        r"Removed\s+(\d+)\s+version(?:s)?,\s*freed\s+([\d.]+)\s*([GMK])B",
+        stripped,
+    )
+    if match:
+        count = int(match.group(1))
+        size = match.group(2)
+        unit = match.group(3)
+        return f"freed {size}{unit}B ({count} version{'s' if count != 1 else ''})"
+
+    # Fallback: count "Removing:" lines
+    removing_lines = re.findall(r"^Removing:", stripped, re.MULTILINE)
+    if removing_lines:
+        n = len(removing_lines)
+        return f"removed {n} cached file{'s' if n != 1 else ''}"
+
+    return "cleanup completed"
+
+
+def parse_update_output(stdout: str) -> str:
+    """Parse ``brew update`` stdout into a short summary string.
+
+    Returns strings like "Already up to date", "updated 2 taps",
+    or fallbacks like "update completed" for empty/unparseable output.
+    """
+    stripped = stdout.strip()
+    if not stripped:
+        return "update completed"
+
+    if "Already up to date" in stripped:
+        return "Already up to date"
+
+    # Look for "Updated N tap(s)" or "Updated Homebrew from X to Y"
+    match = re.search(r"Updated\s+(\d+)\s+tap", stripped)
+    if match:
+        n = int(match.group(1))
+        return f"updated {n} tap{'s' if n != 1 else ''}"
+
+    match = re.search(r"Updated Homebrew from \S+ to \S+", stripped)
+    if match:
+        return "update completed"
+
+    return "update completed"

@@ -1,6 +1,6 @@
 """Tests for brew_panda.parsers."""
 
-from brew_panda.parsers import parse_doctor, parse_outdated_json
+from brew_panda.parsers import parse_cleanup_output, parse_doctor, parse_outdated_json, parse_update_output, parse_upgrade_output
 
 
 class TestParseOutdatedJson:
@@ -170,3 +170,71 @@ Note: Third note."""
         result = parse_doctor(raw)
         assert "Line two" in result[0].message
         assert "Line three" in result[0].message
+
+
+class TestParseUpgradeOutput:
+    def test_already_up_to_date(self):
+        result = parse_upgrade_output("Already up to date.")
+        assert result == "Already up to date"
+
+    def test_with_counts(self):
+        raw = """==> Auto-updated Homebrew!
+Updated 2 taps.
+==> Upgrading 3 outdated packages:
+git 2.40.0 -> 2.47.0
+curl 8.0.0 -> 8.5.0
+python@3.12 3.12.0 -> 3.12.4
+
+Upgrade complete. 3 upgraded, 1 reinstalled, 2 uninstalled, 0 newly installed."""
+        result = parse_upgrade_output(raw)
+        assert "upgraded" in result
+        assert "reinstalled" in result
+
+    def test_empty_output(self):
+        result = parse_upgrade_output("")
+        assert result == "upgrade completed"
+
+    def test_unparseable_output(self):
+        result = parse_upgrade_output("some random text")
+        assert result == "upgrade completed"
+
+
+class TestParseCleanupOutput:
+    def test_with_freed_space(self):
+        raw = """Removing: /usr/local/Cellar/python@3.11/3.11.6... (2,456 files, 52.3MB)
+
+Removed 3 versions, freed 8.5GB of disk space."""
+        result = parse_cleanup_output(raw)
+        assert "freed" in result
+        assert "8.5GB" in result
+        assert "3 versions" in result
+
+    def test_removing_lines_only(self):
+        raw = """Removing: /usr/local/Cellar/foo/1.0... (1 file, 1MB)
+Removing: /usr/local/Cellar/bar/2.0... (2 files, 5MB)"""
+        result = parse_cleanup_output(raw)
+        assert "removed" in result
+        assert "2 cached" in result
+
+    def test_empty_output(self):
+        result = parse_cleanup_output("")
+        assert result == "cleanup completed"
+
+
+class TestParseUpdateOutput:
+    def test_already_up_to_date(self):
+        result = parse_update_output("Already up to date.")
+        assert result == "Already up to date"
+
+    def test_with_taps_updated(self):
+        raw = """Updated Homebrew from abc1234 to def5678.
+Updated 2 taps.
+==> Updated Formulae
+git curl"""
+        result = parse_update_output(raw)
+        assert "updated" in result
+        assert "2 taps" in result
+
+    def test_empty_output(self):
+        result = parse_update_output("")
+        assert result == "update completed"
