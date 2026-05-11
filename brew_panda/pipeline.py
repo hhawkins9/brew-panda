@@ -95,7 +95,15 @@ def run() -> None:
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
 
-    details = parse_upgrade_output(stdout) if rc == 0 else stderr.strip()[:200]
+    if rc == 0 and packages:
+        upgrade_result = parse_upgrade_output(stdout)
+        known_names = {pkg.name for pkg in packages}
+        dep_names = [n for n in upgrade_result.upgraded_names if n not in known_names]
+        show_outdated(packages, failed=set(upgrade_result.failed), dep_upgrades=dep_names)
+        details = upgrade_result.summary
+    else:
+        details = parse_upgrade_output(stdout).summary if rc == 0 else stderr.strip()[:200]
+
     summary.results.append(
         RunResult(step="upgrade", status="success", details=details)
     )

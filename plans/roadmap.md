@@ -44,6 +44,32 @@ Moved total time from summary table row to panel subtitle: `"Run complete (X.Xs)
 **File:** `ui.py`, `pipeline.py`
 Added `finish_step()` helper that replaces the spinner with a clean status line (`✓` or `✗`) and calls `progress.stop()` outside the context manager to prevent frozen frames in scrollback.
 
+## Upgrade Result Annotation 🧪 IN TESTING (implemented 2026-05-11)
+
+Replace the redundant "Upgraded Packages" table with inline result annotation
+on the existing "Outdated Packages" table. Packages that fail to upgrade get a
+`✗ failed` indicator in a new Result column; dep upgrades (packages not in the
+original outdated list) appear as a compact footnote beneath the panel.
+
+### 1. `UpgradeResult` dataclass + extended `parse_upgrade_output()` ✅ DONE
+**File:** `parsers.py`
+Returns `summary`, `failed` (packages that errored), and `upgraded_names` (all
+packages brew touched — caller subtracts known outdated names to isolate deps).
+Note: dep detection relies on undocumented `==> Upgrading <pkg>` stdout lines;
+silent degradation (empty footnote) if format changes.
+
+### 2. Annotated `show_outdated()` ✅ DONE
+**File:** `ui.py`
+Accepts optional `failed: set[str]` and `dep_upgrades: list[str]`. When present,
+re-renders as "Upgrade Complete" with a Result column and a dim footnote line.
+
+### 3. Pipeline wiring ✅ DONE
+**File:** `pipeline.py`
+Post-upgrade, subtracts known outdated names from `upgraded_names` to get dep
+list, then calls `show_outdated()` with annotation args. No second panel.
+
+---
+
 ## Display Improvements ✅ COMPLETED
 
 ### 1. Package Descriptions ✅ DONE

@@ -26,23 +26,51 @@ def finish_step(progress: Progress, task_id: int, description: str, success: boo
     progress.stop()
 
 
-def show_outdated(packages: list[OutdatedPackage]) -> None:
-    """Render outdated packages as a Table inside a Panel."""
-    table = Table(title="Outdated Packages")
+def show_outdated(
+    packages: list[OutdatedPackage],
+    failed: set[str] | None = None,
+    dep_upgrades: list[str] | None = None,
+) -> None:
+    """Render outdated packages as a Table inside a Panel.
+
+    When ``failed``/``dep_upgrades`` are provided (post-upgrade call), adds a
+    Result column and re-renders as "Upgrade Complete" with an optional dep
+    footnote.
+    """
+    annotating = failed is not None or dep_upgrades is not None
+    title = "Upgrade Complete" if annotating else "Upgrade Available"
+    table_title = "Upgraded Packages" if annotating else "Outdated Packages"
+
+    table = Table(title=table_title)
     table.add_column("Name", style="cyan")
     table.add_column("Type", style="dim", width=6)
-    table.add_column("Installed", style="dim")
-    table.add_column("Latest", style="green")
+    if annotating:
+        table.add_column("Old Version", style="dim")
+        table.add_column("New Version", style="green")
+        table.add_column("Result")
+    else:
+        table.add_column("Installed", style="dim")
+        table.add_column("Latest", style="green")
 
     for pkg in packages:
         name = pkg.name
         if pkg.description:
             name = f"{pkg.name} — {pkg.description}"
-        type_tag = pkg.package_type[0].upper()  # "F" or "C"
-        table.add_row(name, type_tag, pkg.installed_version, pkg.latest_version)
+        type_tag = pkg.package_type[0].upper()
+        if annotating:
+            if failed and pkg.name in failed:
+                result = "[red]✗ failed[/red]"
+            else:
+                result = "[green]✓[/green]"
+            table.add_row(name, type_tag, pkg.installed_version, pkg.latest_version, result)
+        else:
+            table.add_row(name, type_tag, pkg.installed_version, pkg.latest_version)
 
     console = Console()
-    console.print(Panel(table, title="Upgrade Available"))
+    console.print(Panel(table, title=title))
+
+    if dep_upgrades:
+        console.print(f"[dim]Also upgraded: {', '.join(dep_upgrades)}[/dim]")
 
 
 def show_doctor(warnings: list[DoctorWarning]) -> None:

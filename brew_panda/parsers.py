@@ -101,22 +101,47 @@ def _flush(
 
 
 import re
+from dataclasses import dataclass, field
 
 
-def parse_upgrade_output(stdout: str) -> str:
-    """Parse ``brew upgrade`` stdout into a human-readable summary string.
+@dataclass
+class UpgradeResult:
+    summary: str
+    failed: list[str] = field(default_factory=list)
+    # All package names brew reported upgrading; pipeline subtracts known
+    # outdated names to isolate dep upgrades.
+    upgraded_names: list[str] = field(default_factory=list)
 
-    Returns strings like "Already up to date", "3 packages upgraded (1 reinstalled)",
-    or fallbacks like "upgrade completed" for empty/unparseable output.
+
+def parse_upgrade_output(stdout: str) -> UpgradeResult:
+    """Parse ``brew upgrade`` stdout into an UpgradeResult.
+
+    ``summary`` is a human-readable string like "3 packages upgraded".
+    ``failed`` lists packages that errored (exit 0 partial failures).
+    ``upgraded_names`` lists all packages brew reported upgrading — caller
+    subtracts the known outdated list to find dep upgrades.
+
+    NOTE: upgraded_names relies on "==> Upgrading <pkg>" lines in brew's
+    stdout, which is undocumented and may change across Homebrew versions.
+    If the pattern doesn't match, upgraded_names is empty (silent degradation).
     """
     stripped = stdout.strip()
+
+    failed = [
+        m.group(1)
+        for line in stripped.splitlines()
+        if (m := re.match(r"^Error:\s+(\S+)\s+not upgraded", line))
+    ]
+
+    # See concern in plan: this pattern is undocumented and may not always match.
+    upgraded_names = re.findall(r"^==> Upgrading (\S+)", stripped, re.MULTILINE)
+
     if not stripped:
-        return "upgrade completed"
+        return UpgradeResult(summary="upgrade completed", failed=failed, upgraded_names=upgraded_names)
 
     if "Already up to date" in stripped:
-        return "Already up to date"
+        return UpgradeResult(summary="Already up to date", failed=failed, upgraded_names=upgraded_names)
 
-    # Look for the summary line: "Upgrade complete.\n3 upgraded, 1 reinstalled..."
     match = re.search(
         r"(?:Upgrade\s+complete\.?)\s*"
         r"(?:(\d+)\s+upgraded(?:,\s*(\d+)\s+reinstalled)?(?:,\s*(\d+)\s+uninstalled)?(?:,\s*(\d+)\s+newly\s+installed)?)",
@@ -129,15 +154,16 @@ def parse_upgrade_output(stdout: str) -> str:
             reinstalled = int(match.group(2))
             if reinstalled:
                 parts.append(f"{reinstalled} reinstalled")
-        return f"{parts[0]} ({', '.join(parts[1:])})" if len(parts) > 1 else parts[0]
+        summary = f"{parts[0]} ({', '.join(parts[1:])})" if len(parts) > 1 else parts[0]
+        return UpgradeResult(summary=summary, failed=failed, upgraded_names=upgraded_names)
 
-    # Fallback: count lines with version patterns (pkg old->new)
     version_lines = re.findall(r"\S+\s+\d[\d.]*\.\d+.*->", stripped)
     if version_lines:
         n = len(version_lines)
-        return f"{n} package{'s' if n != 1 else ''} upgraded"
+        summary = f"{n} package{'s' if n != 1 else ''} upgraded"
+        return UpgradeResult(summary=summary, failed=failed, upgraded_names=upgraded_names)
 
-    return "upgrade completed"
+    return UpgradeResult(summary="upgrade completed", failed=failed, upgraded_names=upgraded_names)
 
 
 def parse_cleanup_output(stdout: str) -> str:

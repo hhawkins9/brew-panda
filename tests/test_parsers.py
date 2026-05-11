@@ -1,6 +1,6 @@
 """Tests for brew_panda.parsers."""
 
-from brew_panda.parsers import parse_cleanup_output, parse_doctor, parse_outdated_json, parse_update_output, parse_upgrade_output
+from brew_panda.parsers import UpgradeResult, parse_cleanup_output, parse_doctor, parse_outdated_json, parse_update_output, parse_upgrade_output
 
 
 class TestParseOutdatedJson:
@@ -173,9 +173,13 @@ Note: Third note."""
 
 
 class TestParseUpgradeOutput:
+    def test_returns_upgrade_result(self):
+        result = parse_upgrade_output("")
+        assert isinstance(result, UpgradeResult)
+
     def test_already_up_to_date(self):
         result = parse_upgrade_output("Already up to date.")
-        assert result == "Already up to date"
+        assert result.summary == "Already up to date"
 
     def test_with_counts(self):
         raw = """==> Auto-updated Homebrew!
@@ -187,16 +191,41 @@ python@3.12 3.12.0 -> 3.12.4
 
 Upgrade complete. 3 upgraded, 1 reinstalled, 2 uninstalled, 0 newly installed."""
         result = parse_upgrade_output(raw)
-        assert "upgraded" in result
-        assert "reinstalled" in result
+        assert "upgraded" in result.summary
+        assert "reinstalled" in result.summary
 
     def test_empty_output(self):
         result = parse_upgrade_output("")
-        assert result == "upgrade completed"
+        assert result.summary == "upgrade completed"
 
     def test_unparseable_output(self):
         result = parse_upgrade_output("some random text")
-        assert result == "upgrade completed"
+        assert result.summary == "upgrade completed"
+
+    def test_parses_failed_packages(self):
+        raw = """==> Upgrading git
+Error: git not upgraded because it has unmet dependencies.
+Error: curl not upgraded because it is pinned."""
+        result = parse_upgrade_output(raw)
+        assert "git" in result.failed
+        assert "curl" in result.failed
+
+    def test_parses_upgraded_names(self):
+        raw = """==> Upgrading git
+==> Upgrading curl
+==> Upgrading openssl"""
+        result = parse_upgrade_output(raw)
+        assert "git" in result.upgraded_names
+        assert "curl" in result.upgraded_names
+        assert "openssl" in result.upgraded_names
+
+    def test_no_failures_returns_empty_list(self):
+        result = parse_upgrade_output("Upgrade complete. 1 upgraded.")
+        assert result.failed == []
+
+    def test_no_upgraded_names_returns_empty_list(self):
+        result = parse_upgrade_output("Already up to date.")
+        assert result.upgraded_names == []
 
 
 class TestParseCleanupOutput:
