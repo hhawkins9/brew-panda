@@ -33,3 +33,18 @@ class RunResult:
 class RunSummary:
     results: list[RunResult] = field(default_factory=list)
     total_seconds: float = 0.0
+
+
+@dataclass(slots=True)
+class UpgradedPackage:
+    name: str
+    old_version: str
+    new_version: str
+    description: str = ""
+    package_type: Literal["formula", "cask"] = "formula"
+
+
+@dataclass(slots=True)
+class UpgradeResult:
+    summary: str
+    packages: list[UpgradedPackage]

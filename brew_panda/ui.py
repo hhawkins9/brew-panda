@@ -7,7 +7,7 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
-from .types import DoctorWarning, OutdatedPackage, RunSummary
+from .types import DoctorWarning, OutdatedPackage, RunSummary, UpgradedPackage
 
 
 def create_progress() -> Progress:
@@ -43,6 +43,35 @@ def show_outdated(packages: list[OutdatedPackage]) -> None:
 
     console = Console()
     console.print(Panel(table, title="Upgrade Available"))
+
+
+def show_upgraded(packages: list[UpgradedPackage], explicit: set[str]) -> None:
+    """Render upgraded packages panel with explicit upgrades and dependencies separated."""
+    if not packages:
+        return
+
+    table = Table(title="Upgraded Packages")
+    table.add_column("Name", style="cyan")
+    table.add_column("Type", style="dim", width=6)
+    table.add_column("Old Version", style="dim")
+    table.add_column("New Version", style="green")
+
+    explicit_pkgs = [p for p in packages if p.name in explicit]
+    dep_pkgs = [p for p in packages if p.name not in explicit]
+
+    for pkg in explicit_pkgs:
+        name = f"{pkg.name} — {pkg.description}" if pkg.description else pkg.name
+        table.add_row(name, pkg.package_type[0].upper(), pkg.old_version, pkg.new_version)
+
+    if explicit_pkgs and dep_pkgs:
+        table.add_row("", "", "", "")
+
+    for pkg in dep_pkgs:
+        name = f"{pkg.name} — {pkg.description}" if pkg.description else pkg.name
+        table.add_row(name, pkg.package_type[0].upper(), pkg.old_version, pkg.new_version, style="dim")
+
+    console = Console()
+    console.print(Panel(table, title="Upgrade Complete"))
 
 
 def show_doctor(warnings: list[DoctorWarning]) -> None:
