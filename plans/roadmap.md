@@ -1,56 +1,37 @@
 # brew-panda Roadmap
 
-## P1 — Bug Fixes & Robustness ✅ COMPLETED
+<!-- For AI: this file is the planning index for the brew-panda project.
+  - Planned items below each link to a full plan file in this directory.
+  - Read the linked plan file for scope, file:line targets, design decisions, and done-when criteria.
+  - Completed work is in plans/shipped/ — read those for precedent and prior decisions.
+  - Don't edit source files during planning. Surface disagreements before acting.
+-->
 
-### 1. Fix `run_brew` default to `check=False` ✅ DONE
-**File:** `subprocess.py`
-Default is `check=True`, but every call site passes `check=False`. If a caller forgets the flag, `subprocess.run` raises `CalledProcessError` instead of returning `(returncode, stdout, stderr)`.
+## Planned
 
-### 2. Guard against empty `installed_versions` in parser ✅ DONE
-**File:** `parsers.py:19,29`
-`item["installed_versions"][0]` crashes with `IndexError` if Homebrew returns an entry with an empty array. Add a guard or skip the entry.
+- 📋 [Descriptions & Upgrade Details](descriptions-and-upgrade-details.md) — backfill cask/tap descriptions via `brew info` and show a per-package old→new upgrade panel
+- 📋 [Parser Fixes](parser-fixes.md) — fix cask version type mismatch, regex gaps for comma-formatted numbers, and import placement
+- 📋 [Pipeline Robustness](pipeline-robustness.md) — timeout guard on `run_brew`, proper exit codes, broaden error handling to `OSError`
+- 📋 [Test Improvements](test-improvements.md) — tighten existing assertions, add missing coverage for timeout and `_ask_continue()`
 
-### 3. Validate JSON keys before accessing them ✅ DONE
-**File:** `parsers.py:18,20,29,30`
-Parser assumes `"name"`, `"installed_versions"`, and `"current_version"` always exist. If Homebrew's JSON schema changes, this raises unhandled `KeyError`.
+## Shipped
 
-### 4. Parse doctor output from stdout, not stderr ✅ DONE
-**File:** `pipeline.py:110`
-`brew doctor` writes analysis to **stdout**. The code does `parse_doctor(stderr or stdout)`, which parses stderr if non-empty — silently showing wrong data.
+See [`plans/shipped/`](shipped/) for completed plans.
 
-### 5. Preserve accumulated results on abort ✅ DONE
-**File:** `pipeline.py:41,52,60,78,96`
-When a step fails and user aborts, the code prints a *new* `RunSummary` that discards all previously accumulated results. User never sees what succeeded before the failure.
+---
 
-### 6. Handle JSON decode errors in parser ✅ DONE
-**File:** `parsers.py:12`
-`json.loads()` has no try/except. Malformed Homebrew output (network issue, timeout) crashes the tool with unhandled `JSONDecodeError`.
+## Git notes
 
-### 7. Guard against brew not found ✅ DONE
-**File:** `subprocess.py`, `cli.py`
-No handling for `FileNotFoundError` if `brew` isn't installed or not in PATH. Tool crashes with an opaque error.
+**To revert the 2026-05-05 push of 3 commits to main** (`d5baafa`, `83f98a5`, `665f764`):
 
-## P0 — Fix Summary Output & Spinner ✅ COMPLETED
+```bash
+# Safe option — creates a new revert commit for each, keeps history clean
+git revert 665f764 83f98a5 d5baafa
+git push origin main
 
-### 1. Parse step details instead of dumping raw stdout ✅ DONE
-**Files:** `parsers.py`, `pipeline.py`
-Added `parse_upgrade_output()`, `parse_cleanup_output()`, and `parse_update_output()` — pure functions that parse raw brew output into clean one-liners like "3 packages upgraded" or "freed 8.5GB".
+# Nuclear option — rewrites remote history (only if you're sure no one else pulled)
+git reset --hard 3084713
+git push --force origin main
+```
 
-### 2. Move total time out of the summary table ✅ DONE
-**File:** `ui.py`
-Moved total time from summary table row to panel subtitle: `"Run complete (X.Xs)"`.
-
-### 3. Replace frozen spinner with clean status line ✅ DONE
-**File:** `ui.py`, `pipeline.py`
-Added `finish_step()` helper that replaces the spinner with a clean status line (`✓` or `✗`) and calls `progress.stop()` outside the context manager to prevent frozen frames in scrollback.
-
-## Display Improvements ✅ COMPLETED
-
-### 1. Package Descriptions ✅ DONE
-Every Homebrew formula has a `desc` field in its JSON metadata. Now shows `<name> — <description>` for formulae with descriptions; casks show just the name.
-
-### 2. Cask vs Formula Distinction ✅ DONE
-Added "Type" column to outdated table showing "F" (formula) or "C" (cask).
-
-### 3. Total Time in Panel Subtitle ✅ DONE
-Moved total time from summary table row to panel subtitle: `Run complete (X.Xs)`.
+The safe revert is almost always the right call. Use `--force` only if the commits haven't been shared with anyone else and you want them gone from history entirely.
