@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
 
-from .types import DoctorWarning, OutdatedPackage
+from .types import DoctorWarning, OutdatedPackage, UpgradedPackage, UpgradeResult
 
 
 def parse_outdated_json(json_output: str) -> list[OutdatedPackage]:
@@ -59,6 +60,28 @@ def parse_outdated_json(json_output: str) -> list[OutdatedPackage]:
     return packages
 
 
+def parse_info_descriptions(json_output: str) -> dict[str, str]:
+    """Parse ``brew info --json=v2`` output into a {name: description} mapping.
+
+    Keys are the bare name after the last '/' so tap-qualified names like
+    'anomalyco/tap/opencode' map to 'opencode'. Returns {} on JSONDecodeError.
+    """
+    try:
+        data = json.loads(json_output)
+    except json.JSONDecodeError:
+        return {}
+
+    result: dict[str, str] = {}
+    for item in data.get("formulae", []) + data.get("casks", []):
+        name = item.get("name") or item.get("token")
+        if not name:
+            continue
+        short_name = name.split("/")[-1]
+        desc = item.get("desc") or ""
+        result[short_name] = desc
+    return result
+
+
 def parse_doctor(raw_text: str) -> list[DoctorWarning]:
     """Parse ``brew doctor`` output into a list of DoctorWarning.
 
@@ -100,23 +123,29 @@ def _flush(
         warnings.append(DoctorWarning(severity=severity, message="\n".join(lines)))
 
 
-import re
+def parse_upgrade_output(stdout: str) -> UpgradeResult:
+    """Parse ``brew upgrade`` stdout into an UpgradeResult.
 
-
-def parse_upgrade_output(stdout: str) -> str:
-    """Parse ``brew upgrade`` stdout into a human-readable summary string.
-
-    Returns strings like "Already up to date", "3 packages upgraded (1 reinstalled)",
-    or fallbacks like "upgrade completed" for empty/unparseable output.
+    summary is a human-readable string like "3 packages upgraded (1 reinstalled)".
+    packages is a list of per-package old→new version lines extracted from stdout.
     """
     stripped = stdout.strip()
     if not stripped:
-        return "upgrade completed"
+        return UpgradeResult(summary="upgrade completed", packages=[])
 
     if "Already up to date" in stripped:
-        return "Already up to date"
+        return UpgradeResult(summary="Already up to date", packages=[])
 
-    # Look for the summary line: "Upgrade complete.\n3 upgraded, 1 reinstalled..."
+    # Extract per-package version lines: "pkgname  1.2.3 -> 1.2.4"
+    pkg_pattern = re.compile(
+        r"^(\S+)\s+([\d._][\w._-]*)\s+->\s+([\d._][\w._-]*)$", re.MULTILINE
+    )
+    packages = [
+        UpgradedPackage(name=m.group(1), old_version=m.group(2), new_version=m.group(3))
+        for m in pkg_pattern.finditer(stripped)
+    ]
+
+    # Build summary string
     match = re.search(
         r"(?:Upgrade\s+complete\.?)\s*"
         r"(?:(\d+)\s+upgraded(?:,\s*(\d+)\s+reinstalled)?(?:,\s*(\d+)\s+uninstalled)?(?:,\s*(\d+)\s+newly\s+installed)?)",
@@ -129,15 +158,17 @@ def parse_upgrade_output(stdout: str) -> str:
             reinstalled = int(match.group(2))
             if reinstalled:
                 parts.append(f"{reinstalled} reinstalled")
-        return f"{parts[0]} ({', '.join(parts[1:])})" if len(parts) > 1 else parts[0]
+        summary = f"{parts[0]} ({', '.join(parts[1:])})" if len(parts) > 1 else parts[0]
+        return UpgradeResult(summary=summary, packages=packages)
 
-    # Fallback: count lines with version patterns (pkg old->new)
-    version_lines = re.findall(r"\S+\s+\d[\d.]*\.\d+.*->", stripped)
-    if version_lines:
-        n = len(version_lines)
-        return f"{n} package{'s' if n != 1 else ''} upgraded"
+    # Fallback: count lines with version patterns
+    if packages:
+        n = len(packages)
+        return UpgradeResult(
+            summary=f"{n} package{'s' if n != 1 else ''} upgraded", packages=packages
+        )
 
-    return "upgrade completed"
+    return UpgradeResult(summary="upgrade completed", packages=[])
 
 
 def parse_cleanup_output(stdout: str) -> str:

@@ -163,14 +163,16 @@ class TestPipelineUserDeclines:
                 return (0, "updated", "")
             elif args == ("outdated", "--json=v2"):
                 return (0, outdated_json, "")
+            elif args[0] == "info":
+                return (0, '{"formulae":[],"casks":[]}', "")
             raise AssertionError(f"Unexpected call {call_count[0]}: {args}")
 
         monkeypatch.setattr("brew_panda.pipeline.run_brew", run_brew_side_effect)
         with patch("brew_panda.pipeline.Confirm.ask", return_value=False):
             run()
 
-        # Should have called update and outdated, but NOT upgrade/cleanup/doctor
-        assert call_count[0] == 2
+        # Should have called update, outdated, and info, but NOT upgrade/cleanup/doctor
+        assert call_count[0] == 3
 
 
 class TestPipelineDoctorWarnings:

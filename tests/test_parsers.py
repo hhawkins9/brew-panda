@@ -1,6 +1,6 @@
 """Tests for brew_panda.parsers."""
 
-from brew_panda.parsers import parse_cleanup_output, parse_doctor, parse_outdated_json, parse_update_output, parse_upgrade_output
+from brew_panda.parsers import parse_cleanup_output, parse_doctor, parse_info_descriptions, parse_outdated_json, parse_update_output, parse_upgrade_output
 
 
 class TestParseOutdatedJson:
@@ -175,7 +175,8 @@ Note: Third note."""
 class TestParseUpgradeOutput:
     def test_already_up_to_date(self):
         result = parse_upgrade_output("Already up to date.")
-        assert result == "Already up to date"
+        assert result.summary == "Already up to date"
+        assert result.packages == []
 
     def test_with_counts(self):
         raw = """==> Auto-updated Homebrew!
@@ -187,16 +188,86 @@ python@3.12 3.12.0 -> 3.12.4
 
 Upgrade complete. 3 upgraded, 1 reinstalled, 2 uninstalled, 0 newly installed."""
         result = parse_upgrade_output(raw)
-        assert "upgraded" in result
-        assert "reinstalled" in result
+        assert "upgraded" in result.summary
+        assert "reinstalled" in result.summary
 
     def test_empty_output(self):
         result = parse_upgrade_output("")
-        assert result == "upgrade completed"
+        assert result.summary == "upgrade completed"
+        assert result.packages == []
 
     def test_unparseable_output(self):
         result = parse_upgrade_output("some random text")
-        assert result == "upgrade completed"
+        assert result.summary == "upgrade completed"
+        assert result.packages == []
+
+    def test_extracts_package_list(self):
+        raw = """==> Upgrading 3 outdated packages:
+git 2.40.0 -> 2.47.0
+curl 8.0.0 -> 8.5.0
+python@3.12 3.12.0 -> 3.12.4
+
+Upgrade complete. 3 upgraded."""
+        result = parse_upgrade_output(raw)
+        assert len(result.packages) == 3
+        assert result.packages[0].name == "git"
+        assert result.packages[0].old_version == "2.40.0"
+        assert result.packages[0].new_version == "2.47.0"
+        assert result.packages[1].name == "curl"
+        assert result.packages[2].name == "python@3.12"
+
+    def test_package_list_empty_on_unparseable(self):
+        result = parse_upgrade_output("some random text without version arrows")
+        assert result.packages == []
+
+    def test_summary_fallback_uses_package_count(self):
+        raw = "git 2.40.0 -> 2.47.0\ncurl 8.0.0 -> 8.5.0"
+        result = parse_upgrade_output(raw)
+        assert "2 packages upgraded" in result.summary
+        assert len(result.packages) == 2
+
+
+class TestParseInfoDescriptions:
+    def test_formula_with_desc(self):
+        json_input = """{
+            "formulae": [{"name": "git", "desc": "distributed version control system"}],
+            "casks": []
+        }"""
+        result = parse_info_descriptions(json_input)
+        assert result["git"] == "distributed version control system"
+
+    def test_cask_with_desc(self):
+        json_input = """{
+            "formulae": [],
+            "casks": [{"token": "firefox", "name": "Firefox", "desc": "Web browser"}]
+        }"""
+        result = parse_info_descriptions(json_input)
+        assert result.get("Firefox") == "Web browser" or result.get("firefox") == "Web browser"
+
+    def test_tap_qualified_name_normalised(self):
+        json_input = """{
+            "formulae": [{"name": "anomalyco/tap/opencode", "desc": "AI coding tool"}],
+            "casks": []
+        }"""
+        result = parse_info_descriptions(json_input)
+        assert "opencode" in result
+        assert result["opencode"] == "AI coding tool"
+
+    def test_missing_desc_field(self):
+        json_input = """{
+            "formulae": [{"name": "git", "installed_versions": ["2.40.0"]}],
+            "casks": []
+        }"""
+        result = parse_info_descriptions(json_input)
+        assert result.get("git", "") == ""
+
+    def test_empty_json_object(self):
+        result = parse_info_descriptions("{}")
+        assert result == {}
+
+    def test_invalid_json(self):
+        result = parse_info_descriptions("not json at all")
+        assert result == {}
 
 
 class TestParseCleanupOutput:

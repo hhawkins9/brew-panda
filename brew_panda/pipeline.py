@@ -10,13 +10,14 @@ from rich.prompt import Confirm, Prompt
 from .parsers import (
     parse_cleanup_output,
     parse_doctor,
+    parse_info_descriptions,
     parse_outdated_json,
     parse_update_output,
     parse_upgrade_output,
 )
 from .subprocess import run_brew
 from .types import OutdatedPackage, RunResult, RunSummary
-from .ui import create_progress, finish_step, print_summary, show_doctor, show_outdated
+from .ui import create_progress, finish_step, print_summary, show_doctor, show_outdated, show_upgraded
 
 
 def _ask_continue() -> bool:
@@ -66,8 +67,15 @@ def run() -> None:
             return
 
     packages = parse_outdated_json(stdout)
+    desc_map: dict[str, str] = {}
 
     if packages:
+        _, info_stdout, _ = run_brew("info", "--json=v2", *[p.name for p in packages], check=False)
+        desc_map = parse_info_descriptions(info_stdout)
+        for pkg in packages:
+            if not pkg.description:
+                pkg.description = desc_map.get(pkg.name.split("/")[-1], "")
+
         show_outdated(packages)
         if not Confirm.ask("Upgrade now?"):
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
@@ -95,10 +103,45 @@ def run() -> None:
             print_summary(RunSummary(results=summary.results, total_seconds=time.monotonic() - start))
             return
 
-    details = parse_upgrade_output(stdout) if rc == 0 else stderr.strip()[:200]
-    summary.results.append(
-        RunResult(step="upgrade", status="success", details=details)
-    )
+    if rc != 0:
+        summary.results.append(
+            RunResult(step="upgrade", status="success", details=stderr.strip()[:200])
+        )
+    else:
+        upgrade_result = parse_upgrade_output(stdout)
+        explicit_names: set[str] = {p.name.split("/")[-1] for p in packages}
+
+        dep_names = {
+            pkg.name for pkg in upgrade_result.packages if pkg.name not in explicit_names
+        }
+        if dep_names:
+            _, dep_info_stdout, _ = run_brew("info", "--json=v2", *dep_names, check=False)
+            dep_desc_map = parse_info_descriptions(dep_info_stdout)
+            desc_map.update(dep_desc_map)
+
+        for pkg in upgrade_result.packages:
+            if not pkg.description:
+                pkg.description = desc_map.get(pkg.name.split("/")[-1], "")
+            if pkg.name in explicit_names:
+                for op in packages:
+                    if op.name.split("/")[-1] == pkg.name:
+                        pkg.package_type = op.package_type
+                        break
+
+        show_upgraded(upgrade_result.packages, explicit_names)
+
+        if upgrade_result.packages:
+            explicit_upgraded = [p.name for p in upgrade_result.packages if p.name in explicit_names]
+            dep_upgraded = [p.name for p in upgrade_result.packages if p.name not in explicit_names]
+            detail_str = ", ".join(explicit_upgraded)
+            if dep_upgraded:
+                detail_str += f" (+ {len(dep_upgraded)} dep{'s' if len(dep_upgraded) != 1 else ''})"
+        else:
+            detail_str = upgrade_result.summary
+
+        summary.results.append(
+            RunResult(step="upgrade", status="success", details=detail_str)
+        )
 
     # Step 4: brew cleanup
     progress = create_progress()
