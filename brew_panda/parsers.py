@@ -46,11 +46,12 @@ def parse_outdated_json(json_output: str) -> list[OutdatedPackage]:
         installed = item.get("installed_versions") or []
         if not installed:
             continue
+        cv = item["current_version"]
         packages.append(
             OutdatedPackage(
                 name=item["name"],
                 installed_version=installed[0],
-                latest_version=item["current_version"],
+                latest_version=cv[0] if isinstance(cv, list) else cv,
                 pinned=item.get("pinned", False),
                 description="",
                 package_type="cask",
@@ -148,7 +149,7 @@ def parse_upgrade_output(stdout: str) -> UpgradeResult:
     # Build summary string
     match = re.search(
         r"(?:Upgrade\s+complete\.?)\s*"
-        r"(?:(\d+)\s+upgraded(?:,\s*(\d+)\s+reinstalled)?(?:,\s*(\d+)\s+uninstalled)?(?:,\s*(\d+)\s+newly\s+installed)?)",
+        r"(?:(\d+)\s+upgraded(?:,\s*(\d+)\s+reinstalled)?(?:,\s*(?:\d+)\s+uninstalled)?(?:,\s*(?:\d+)\s+newly\s+installed)?)",
         stripped,
     )
     if match:
@@ -183,7 +184,7 @@ def parse_cleanup_output(stdout: str) -> str:
 
     # Look for summary line: "Removed N version(s), freed X.XX[GMK]B of disk space."
     match = re.search(
-        r"Removed\s+(\d+)\s+version(?:s)?,\s*freed\s+([\d.]+)\s*([GMK])B",
+        r"Removed\s+(\d+)\s+version(?:s)?,\s*freed\s+([\d,.]+)\s*([GMK])B",
         stripped,
     )
     if match:

@@ -55,6 +55,16 @@ class TestParseOutdatedJson:
         result = parse_outdated_json(json_input)
         assert len(result) == 2
 
+    def test_cask_list_current_version_coerced_to_str(self):
+        json_input = """{
+            "formulae": [],
+            "casks": [{"name": "myapp", "installed_versions": ["1.0"], "current_version": ["2.0"]}]
+        }"""
+        result = parse_outdated_json(json_input)
+        assert len(result) == 1
+        assert result[0].latest_version == "2.0"
+        assert isinstance(result[0].latest_version, str)
+
     def test_skips_missing_required_keys(self):
         json_input = """{
             "formulae": [
