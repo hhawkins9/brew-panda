@@ -254,6 +254,16 @@ class TestParseInfoDescriptions:
         result = parse_info_descriptions(json_input)
         assert result.get("Firefox") == "Web browser" or result.get("firefox") == "Web browser"
 
+    def test_cask_with_list_name(self):
+        # Real `brew info --json=v2` gives casks a list-valued display name
+        # alongside the string token; we should key on the token.
+        json_input = """{
+            "formulae": [],
+            "casks": [{"token": "visual-studio-code", "name": ["Microsoft Visual Studio Code", "VS Code"], "desc": "Code editor"}]
+        }"""
+        result = parse_info_descriptions(json_input)
+        assert result["visual-studio-code"] == "Code editor"
+
     def test_tap_qualified_name_normalised(self):
         json_input = """{
             "formulae": [{"name": "anomalyco/tap/opencode", "desc": "AI coding tool"}],
