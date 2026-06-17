@@ -15,7 +15,7 @@ from .parsers import (
     parse_update_output,
     parse_upgrade_output,
 )
-from .subprocess import run_brew
+from .subprocess import run_brew, run_brew_streaming
 from .types import OutdatedPackage, RunResult, RunSummary
 from .ui import create_progress, finish_step, print_summary, show_doctor, show_outdated, show_upgraded
 
@@ -87,12 +87,12 @@ def run() -> None:
         RunResult(step="outdated", status="success", details=f"{len(packages)} packages found")
     )
 
-    # Step 3: brew upgrade
-    progress = create_progress()
-    with progress:
-        task = progress.add_task("Upgrading packages...", total=None)
-        rc, stdout, stderr = run_brew("upgrade", check=False)
-    finish_step(progress, task, "Upgrade", rc == 0)
+    # Step 3: brew upgrade — streamed live so the user can follow progress and
+    # respond to any sudo/cask prompts (a spinner would hide both).
+    console.rule("[bold]Upgrading packages")
+    rc, stdout = run_brew_streaming("upgrade", echo=console.out)
+    stderr = stdout  # streamed output merges stderr; reuse it for failure detail
+    console.print(f"Upgrade {'[green]✓[/green]' if rc == 0 else '[red]✗[/red]'}")
 
     if rc != 0:
         console.print(f"[red]brew upgrade failed:[/]\n{stderr}")

@@ -74,7 +74,11 @@ def parse_info_descriptions(json_output: str) -> dict[str, str]:
 
     result: dict[str, str] = {}
     for item in data.get("formulae", []) + data.get("casks", []):
-        name = item.get("name") or item.get("token")
+        # Casks expose a string ``token`` plus a list-valued ``name`` (display
+        # names); formulae expose a string ``name``. Prefer the string id.
+        name = item.get("token") or item.get("name")
+        if isinstance(name, list):
+            name = name[0] if name else None
         if not name:
             continue
         short_name = name.split("/")[-1]
