@@ -1,6 +1,10 @@
 # brew-panda
 
+[![CI](https://github.com/hhawkins9/brew-panda/actions/workflows/ci.yml/badge.svg)](https://github.com/hhawkins9/brew-panda/actions/workflows/ci.yml)
+
 Automates Homebrew maintenance with a polished interactive CLI.
+
+<!-- Demo GIF goes here once recorded: ![brew-panda demo](docs/demo.gif) -->
 
 ## What it does
 
@@ -16,10 +20,10 @@ Each step shows a live spinner, then the final summary stays in scrollback so yo
 
 ## Installation
 
-Requires Python 3.12+.
+Requires Python 3.12+ and Homebrew.
 
 ```bash
-pip install brew-panda
+pipx install git+https://github.com/hhawkins9/brew-panda.git
 ```
 
 Or install from source:
@@ -43,12 +47,20 @@ brew-panda -y       # non-interactive — skips all confirmations
 brew_panda/
 ├── cli.py           # CLI entry point (argparse)
 ├── pipeline.py      # Orchestration: update → outdated → upgrade → cleanup → doctor
-├── subprocess.py    # Thin wrapper around subprocess.run for brew commands
+├── brew.py          # Thin wrapper around subprocess.run for brew commands
 ├── parsers.py       # Parse brew JSON output and doctor warnings
 ├── types.py         # Dataclasses (OutdatedPackage, DoctorWarning, RunResult)
 └── ui.py            # Rich display helpers (progress, tables, summary panel)
-plans/               # Project plans and roadmap
 ```
+
+## Development
+
+```bash
+pip install -e ".[test]"
+pytest
+```
+
+CI runs the suite on every push and pull request.
 
 ## License
 

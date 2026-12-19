@@ -15,7 +15,7 @@ from .parsers import (
     parse_update_output,
     parse_upgrade_output,
 )
-from .subprocess import run_brew, run_brew_streaming
+from .brew import run_brew, run_brew_streaming
 from .types import OutdatedPackage, RunResult, RunSummary
 from .ui import create_progress, finish_step, print_summary, show_doctor, show_outdated, show_upgraded
 
